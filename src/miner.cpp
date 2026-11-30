@@ -220,7 +220,7 @@ BlockAssembler::CreateNewBlock(const CScript &scriptPubKeyIn, double timeLimitSe
     // and getblocktemplate fails outright.
     coinbaseTx.vout[0].scriptPubKey =
         (nHeight == 1) ? chainparams.FounderScript() : scriptPubKeyIn;
-    coinbaseTx.vout[0].nValue = nFees + GetBlockSubsidy(nHeight, consensusParams);
+    coinbaseTx.vout[0].nValue = nFees + GetBlockSubsidy(pindexPrev, nHeight, consensusParams);
     coinbaseTx.vin[0].scriptSig = CScript() << ScriptInt::fromIntUnchecked(nHeight) << OP_0;
 
     if (const uint64_t minTxSize = GetMinimumTxSize(consensusParams, pindexPrev)) {

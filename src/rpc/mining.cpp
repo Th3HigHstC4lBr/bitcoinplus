@@ -254,6 +254,9 @@ static UniValue getmininginfo(const Config &config,
                 "  \"currentblocksize\": nnn,     (numeric) The last block size\n"
                 "  \"currentblocktx\": nnn,       (numeric) The last block transaction\n"
                 "  \"difficulty\": xxx.xxxxx      (numeric) The current difficulty\n"
+                "  \"difficulties\": { ... },     (object, optional) Next-block difficulty per PoW algorithm\n"
+                "  \"algo_blocks\": { ... },      (object, optional) Block counts per PoW algorithm\n"
+                "  \"daily_emission\": { ... },   (object, optional) Daily lottery emission status\n"
                 "  \"networkhashps\": nnn,        (numeric) The network hashes per second\n"
                 "  \"miningblocksizelimit\": nnn  (numeric) The mining block size limit configured for this node\n"
                 "  \"pooledtx\": n                (numeric) The size of the mempool\n"
@@ -276,7 +279,7 @@ static UniValue getmininginfo(const Config &config,
     };
 
     UniValue::Object obj;
-    obj.reserve(10);
+    obj.reserve(12);
     obj.emplace_back("blocks", ::ChainActive().Height());
     obj.emplace_back("currentblocksize", nLastBlockSize);
     obj.emplace_back("currentblocktx", nLastBlockTx);
@@ -294,6 +297,22 @@ static UniValue getmininginfo(const Config &config,
         }
         obj.emplace_back("difficulties", std::move(diffs));
         obj.emplace_back("algo_blocks", std::move(algoBlocks));
+    }
+    if (pindexTip != nullptr) {
+        const DailyEmissionInfo em =
+            GetDailyEmissionInfo(pindexTip, pindexTip->nHeight + 1, consensus);
+        UniValue::Object dailyEmission;
+        dailyEmission.reserve(9);
+        dailyEmission.emplace_back("active", em.active);
+        dailyEmission.emplace_back("activation_height", consensus.dailyLotteryHeight);
+        dailyEmission.emplace_back("day", em.dayIndex);
+        dailyEmission.emplace_back("tier", em.tier);
+        dailyEmission.emplace_back("unlimited", em.unlimited);
+        dailyEmission.emplace_back("limit_bplus", em.unlimited ? UniValue() : ValueFromAmount(em.dailyCap));
+        dailyEmission.emplace_back("emitted_bplus", ValueFromAmount(em.emittedBefore));
+        dailyEmission.emplace_back("throttled", em.throttled);
+        dailyEmission.emplace_back("throttled_reward_bplus", ValueFromAmount(em.throttledReward));
+        obj.emplace_back("daily_emission", std::move(dailyEmission));
     }
     obj.emplace_back("miningblocksizelimit", config.GetGeneratedBlockSize(GetNextBlockSizeLimit(config, pindexTip)));
     obj.emplace_back("networkhashps", getnetworkhashps(config, request));

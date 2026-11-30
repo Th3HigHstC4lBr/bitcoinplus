@@ -216,13 +216,24 @@ public:
         consensus.algoASERTHalfLife[ALGO_SHA256T]  = 48 * 60 * 60;
         consensus.algoWorkShift[ALGO_SHA256T]      = 16;
 
-        // Bitcoin+ v2.4.0: Activate fast per-algorithm LWMA-1 difficulty adjustment at
-        // block #1000 so each PoW track (ASIC, CPU, GPU) adapts smoothly within a few
-        // blocks with zero idle catch-up debt, preserving all existing blocks and coins.
-        consensus.lwmaHeight = 1000;
+        // Bitcoin+ v2.5.0: Activate independent per-algorithm LWMA-1 with solo baseline
+        // difficulty floors and a 45s/track (~15s combined) P2P safety valve at Block #600.
+        //   * SHA-256d (ASIC): baseline 0x1a0132c7 (diff ~14.0M -> ~10 min at 100 TH/s)
+        //   * Yespower (CPU):  baseline 0x1e138800 (diff ~0.00020 -> ~7-14 min per 1-2 kH/s CPU)
+        //   * SHA-256t (GPU):  baseline 0x1c01b4e6 (diff ~150.0 -> ~10-15 min per 0.7-1 GH/s GPU)
+        consensus.lwmaHeight = 600;
         consensus.lwmaAveragingWindow = 15;
-        consensus.lwmaIdleGraceMultiplier = 3;
-        consensus.lwmaIdleHalfLife = 6 * 60 * 60;
+        consensus.lwmaTargetSpacing[ALGO_SHA256D]   = 45;
+        consensus.lwmaTargetSpacing[ALGO_YESPOWER]  = 45;
+        consensus.lwmaTargetSpacing[ALGO_SHA256T]   = 45;
+        consensus.algoBaselinePowBits[ALGO_SHA256D]  = 0x1a0132c7;
+        consensus.algoBaselinePowBits[ALGO_YESPOWER] = 0x1e138800;
+        consensus.algoBaselinePowBits[ALGO_SHA256T]  = 0x1c01b4e6;
+        consensus.lwmaIdleGraceSeconds = 10 * 60;
+        consensus.lwmaIdleHalfLife = 30 * 60;
+
+        // Running daily emission lottery regime activates alongside v2.5.0 at Block #600.
+        consensus.dailyLotteryHeight = 600;
 
         // UAHF and every later upgrade are always on.
         consensus.uahfHeight = 0;

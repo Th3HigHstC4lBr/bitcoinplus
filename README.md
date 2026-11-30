@@ -12,21 +12,16 @@
 
 ## Key Features
 
-- **3 Independent Proof-of-Work Tracks (with LWMA-1 at Block #1000):**
-  - **ASIC (`SHA-256d`)** — 24 min target spacing (`stratum+tcp://mine.stratumplus.org:4444`)
-  - **CPU (`Yespower`)** — 24 min target spacing (`stratum+tcp://mine.stratumplus.org:4448`)
-  - **GPU (`SHA-256t`)** — 24 min target spacing (`stratum+tcp://mine.stratumplus.org:4449`)
-  - Starting at Block `#1000` (`v2.4.0`), each track uses fast **per-algorithm LWMA-1** difficulty adjustment (15-block window, gentle idle recovery with instant snap-back) so ASIC, CPU, and GPU remain consistent (~8 min combined cadence, ~180 blocks/day) without idle catch-up bursts.
+- **3 Independent Proof-of-Work Tracks (with LWMA-1 & Baseline Floors at Block #600):**
+  - **ASIC (`SHA-256d`)** — Baseline ~`14.0M` diff (~10 min at 100 TH/s) · `stratum+tcp://mine.stratumplus.org:4444`
+  - **CPU (`Yespower`)** — Baseline ~`0.00020` diff (~7–14 min per ~1–2 kH/s CPU) · `stratum+tcp://mine.stratumplus.org:4448`
+  - **GPU (`SHA-256t`)** — Baseline ~`150.0` diff (~10–15 min per ~0.7–1 GH/s GPU) · `stratum+tcp://mine.stratumplus.org:4449`
+  - Starting at Block `#600` (`v2.5.0`), each track runs completely isolated **per-algorithm LWMA-1** (15-block window) anchored at its solo baseline floor with a **45s/track (~15s combined) P2P safety valve** — so CPU, GPU, and ASIC never crowd each other out, block production scales naturally with miners, and surges stay protected against orphan storms.
 - **Built-In Desktop CPU & GPU Mining:** `bitcoin-qt.exe` includes an integrated **Mining** tab supporting both Pool Direct-SOLO mode and Solo Local Node mode with selectable CPU threads and OpenCL GPU utilization.
-- **Deterministic Probabilistic Block Rewards (No Halvings):**
-  - Derived deterministically from block height via SplitMix64 (`GetBlockSubsidy` in `src/validation.cpp`):
-    - `5.0 BPLUS` (55%)
-    - `3.0 BPLUS` (20%)
-    - `2.0 BPLUS` (10%)
-    - `1.0 BPLUS` (8%)
-    - `0.5 BPLUS` (7%)
-  - Mean reward: `3.665 BPLUS` per block.
-- **Wallet Backup & Restore + Auto-Updater:** Built-in `File -> Backup Wallet...`, `File -> Load / Restore Wallet Backup...`, and SHA-256 verified update checks against `https://stratumplus.org/updates/manifest.json`.
+- **Deterministic Probabilistic Block Rewards & Running Daily Emission Lottery:**
+  - Base per-block reward drawn deterministically from block height via SplitMix64 (`GetBlockSubsidy` in `src/validation.cpp`): `5.0 BPLUS` (55%), `3.0 BPLUS` (20%), `2.0 BPLUS` (10%), `1.0 BPLUS` (8%), `0.5 BPLUS` (7%) — mean `3.665 BPLUS`/block.
+  - Starting at Block `#600` (`v2.5.0`), each UTC day rolls a deterministic emission regime from committed parent MTP (`35%` Unlimited, `25%` `2,500 BPLUS` High cap, `25%` `1,000 BPLUS` Moderate cap, `15%` `300 BPLUS` Low cap). Once a capped day reaches its daily limit, block rewards switch cleanly to `0.10 BPLUS` until the next UTC day (`GetDailyEmissionInfo`).
+- **Wallet Backup & Restore + Fixed One-Click Windows Auto-Updater:** Built-in `File -> Backup Wallet...`, `File -> Load / Restore Wallet Backup...`, and SHA-256 verified update checks against `https://stratumplus.org/updates/manifest.json` using UAC-compatible `ShellExecuteW` launch in `v2.5.0`.
 
 ---
 

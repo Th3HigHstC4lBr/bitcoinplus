@@ -1086,6 +1086,84 @@ Amount GetBlockSubsidy(int nHeight, const Consensus::Params &consensusParams) {
     return COIN / 2;
 }
 
+DailyEmissionInfo GetDailyEmissionInfo(const CBlockIndex *pindexPrev,
+                                       int nHeight,
+                                       const Consensus::Params &consensusParams) {
+    static constexpr Amount BPLUS_THROTTLED_REWARD = COIN / 10;
+
+    DailyEmissionInfo info;
+    info.throttledReward = BPLUS_THROTTLED_REWARD;
+
+    if (pindexPrev == nullptr || nHeight < consensusParams.dailyLotteryHeight || nHeight <= 1) {
+        return info;
+    }
+
+    info.active = true;
+    const int64_t dayIndex = pindexPrev->GetMedianTimePast() / 86400;
+    info.dayIndex = dayIndex;
+
+    // Deterministic SplitMix64 daily emission regime roll from committed parent MTP day.
+    uint64_t x = static_cast<uint64_t>(dayIndex) ^ 0x42504C5553444159ULL;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
+    x = x ^ (x >> 31);
+    const uint32_t dayDraw = static_cast<uint32_t>(x % 10000);
+
+    if (dayDraw < 3500) {
+        info.tier = "unlimited";
+        info.unlimited = true;
+        info.dailyCap = Amount::zero();
+        return info;
+    }
+
+    info.unlimited = false;
+    if (dayDraw < 6000) {
+        info.tier = "high";
+        info.dailyCap = 2500 * COIN;
+    } else if (dayDraw < 8500) {
+        info.tier = "moderate";
+        info.dailyCap = 1000 * COIN;
+    } else {
+        info.tier = "low";
+        info.dailyCap = 300 * COIN;
+    }
+
+    std::vector<const CBlockIndex *> dayBlocks;
+    for (const CBlockIndex *p = pindexPrev;
+         p && p->nHeight >= consensusParams.dailyLotteryHeight && p->pprev &&
+         (p->pprev->GetMedianTimePast() / 86400) == dayIndex;
+         p = p->pprev) {
+        dayBlocks.push_back(p);
+    }
+
+    Amount emittedBefore = Amount::zero();
+    for (auto it = dayBlocks.rbegin(); it != dayBlocks.rend(); ++it) {
+        if (emittedBefore < info.dailyCap) {
+            emittedBefore += GetBlockSubsidy((*it)->nHeight, consensusParams);
+        } else {
+            emittedBefore += BPLUS_THROTTLED_REWARD;
+        }
+    }
+
+    info.emittedBefore = emittedBefore;
+    info.throttled = (emittedBefore >= info.dailyCap);
+    return info;
+}
+
+Amount GetBlockSubsidy(const CBlockIndex *pindexPrev,
+                       int nHeight,
+                       const Consensus::Params &consensusParams) {
+    if (pindexPrev == nullptr || nHeight < consensusParams.dailyLotteryHeight || nHeight <= 1) {
+        return GetBlockSubsidy(nHeight, consensusParams);
+    }
+
+    const DailyEmissionInfo info = GetDailyEmissionInfo(pindexPrev, nHeight, consensusParams);
+    if (info.active && info.throttled) {
+        return info.throttledReward;
+    }
+    return GetBlockSubsidy(nHeight, consensusParams);
+}
+
 bool IsInitialBlockDownload() {
     // Once this function has returned false, it must remain false.
     static std::atomic<bool> latchToFalse{false};
@@ -2019,7 +2097,7 @@ bool CChainState::ConnectBlock(const CBlock &block, CValidationState &state, CBl
              nTimeConnect * MICRO, nTimeConnect * MILLI / nBlocksTotal);
 
     Amount blockReward =
-        nFees + GetBlockSubsidy(pindex->nHeight, consensusParams);
+        nFees + GetBlockSubsidy(pindex->pprev, pindex->nHeight, consensusParams);
     if (block.vtx[0]->GetValueOut() > blockReward) {
         return state.DoS(100,
                          error("ConnectBlock(): coinbase pays too much "

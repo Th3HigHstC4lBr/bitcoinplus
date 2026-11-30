@@ -189,7 +189,7 @@ bool CoinStatsIndex::WriteBlock(const CBlock &block, const CBlockIndex *pindex) 
 
     // update stats, accumulate for this block
     CBlockUndo undo;
-    const auto block_subsidy = GetBlockSubsidy(pindex->nHeight, ::Params().GetConsensus());
+    const auto block_subsidy = GetBlockSubsidy(pindex->pprev, pindex->nHeight, ::Params().GetConsensus());
     stats->nHeight = pindex->nHeight;
     stats->blockHash = pindex->GetBlockHash();
     stats->total_subsidy += block_subsidy;

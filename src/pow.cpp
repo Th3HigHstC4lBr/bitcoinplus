@@ -357,7 +357,17 @@ uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
     const BPlusAlgo algo = pblock ? pblock->GetAlgo() : ALGO_SHA256D;
     const arith_uint256 powLimit = UintToArith256(
         params.fMultiAlgo ? params.algoPowLimit[algo] : params.powLimit);
-    const int64_t T = params.fMultiAlgo ? params.algoTargetSpacing[algo] : params.nPowTargetSpacing;
+    arith_uint256 maxTarget = powLimit;
+    if (params.fMultiAlgo && params.algoBaselinePowBits[algo] != 0) {
+        arith_uint256 baselineTarget;
+        baselineTarget.SetCompact(params.algoBaselinePowBits[algo]);
+        if (baselineTarget > 0 && baselineTarget < maxTarget) {
+            maxTarget = baselineTarget;
+        }
+    }
+    const int64_t T = (params.fMultiAlgo && params.lwmaTargetSpacing[algo] > 0)
+                          ? params.lwmaTargetSpacing[algo]
+                          : (params.fMultiAlgo ? params.algoTargetSpacing[algo] : params.nPowTargetSpacing);
     const int64_t N = std::max<int64_t>(2, params.lwmaAveragingWindow);
 
     std::vector<const CBlockIndex *> algoBlocks;
@@ -371,6 +381,9 @@ uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
     }
 
     if (algoBlocks.size() < 2) {
+        if (params.fMultiAlgo && params.algoBaselinePowBits[algo] != 0) {
+            return maxTarget.GetCompact();
+        }
         return params.fMultiAlgo ? params.algoInitialPowBits[algo] : powLimit.GetCompact();
     }
 
@@ -406,16 +419,16 @@ uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
     arith_uint256 nextTarget = sumTarget * static_cast<uint64_t>(sumWeightedSolvetimes);
     if (nextTarget == 0) {
         nextTarget = arith_uint256(1);
-    } else if (nextTarget > powLimit) {
-        nextTarget = powLimit;
+    } else if (nextTarget > maxTarget) {
+        nextTarget = maxTarget;
     }
 
     // Gentle idle-track relaxation computed strictly from committed chain timestamps.
-    // Once any miner solves a block on this track, idleTime resets to 0 and snaps back.
+    // Decays back down to maxTarget (the solo baseline floor) if a large farm leaves.
     const int64_t idleTime = pindexPrev->GetBlockTime() - algoBlocks.back()->GetBlockTime();
-    const int64_t idleGrace = params.lwmaIdleGraceMultiplier * T;
-    if (idleTime > idleGrace && params.lwmaIdleHalfLife > 0 && nextTarget < powLimit) {
-        nextTarget = CalculateASERT(nextTarget, 0, idleTime - idleGrace, 0, powLimit, params.lwmaIdleHalfLife);
+    const int64_t idleGrace = params.lwmaIdleGraceSeconds;
+    if (idleTime > idleGrace && params.lwmaIdleHalfLife > 0 && nextTarget < maxTarget) {
+        nextTarget = CalculateASERT(nextTarget, 0, idleTime - idleGrace, 0, maxTarget, params.lwmaIdleHalfLife);
     }
 
     return nextTarget.GetCompact();

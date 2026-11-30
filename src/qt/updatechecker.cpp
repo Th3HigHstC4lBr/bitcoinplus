@@ -15,6 +15,7 @@
 #include <QJsonObject>
 #include <QMessageBox>
 #include <QMetaObject>
+#include <QPointer>
 #include <QProcess>
 #include <QProgressDialog>
 #include <QRegularExpression>
@@ -37,6 +38,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <shellapi.h>
 #include <winhttp.h>
 #endif
 
@@ -89,7 +91,7 @@ bool HttpFetchWin(const QString &urlStr,
         return false;
     }
 
-    HINTERNET hSession = WinHttpOpen(L"BitcoinPlus-Updater/2.2.0",
+    HINTERNET hSession = WinHttpOpen(L"BitcoinPlus-Updater/2.5.0",
                                      WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                      WINHTTP_NO_PROXY_NAME,
                                      WINHTTP_NO_PROXY_BYPASS,
@@ -360,25 +362,29 @@ void UpdateChecker::downloadAndInstallWindows(const UpdateInfo &info, QWidget *p
     progress->setAutoReset(false);
     progress->show();
 
+    QPointer<QProgressDialog> safeProgress(progress);
+    QPointer<QWidget> safeParent(parentWidget);
+
     auto cancelled = std::make_shared<std::atomic<bool>>(false);
     connect(progress, &QProgressDialog::canceled, progress, [cancelled]() {
         cancelled->store(true);
     });
 
-    std::thread([this, info, destPath, progress, parentWidget, cancelled]() {
+    std::thread([this, info, destPath, safeProgress, safeParent, cancelled]() {
         QString err;
         bool ok = HttpFetchWin(
             info.installerUrl,
             nullptr,
             destPath,
-            [progress](qint64 rec, qint64 total) {
-                QMetaObject::invokeMethod(progress, [progress, rec, total]() {
+            [this, safeProgress](qint64 rec, qint64 total) {
+                QMetaObject::invokeMethod(this, [safeProgress, rec, total]() {
+                    if (!safeProgress) return;
                     if (total > 0) {
                         const int pct = static_cast<int>((rec * 100) / total);
-                        progress->setMaximum(100);
-                        progress->setValue(std::clamp(pct, 0, 100));
+                        safeProgress->setMaximum(100);
+                        safeProgress->setValue(std::clamp(pct, 0, 100));
                     } else {
-                        progress->setMaximum(0);
+                        safeProgress->setMaximum(0);
                     }
                 }, Qt::QueuedConnection);
             },
@@ -412,27 +418,42 @@ void UpdateChecker::downloadAndInstallWindows(const UpdateInfo &info, QWidget *p
             }
         }
 
-        QMetaObject::invokeMethod(this, [progress, parentWidget, destPath, info, ok, err, cancelled]() {
-            progress->close();
-            progress->deleteLater();
-            if (cancelled->load()) {
+        QMetaObject::invokeMethod(this, [safeProgress, safeParent, destPath, info, ok, err, cancelled]() {
+            const bool wasCancelled = cancelled->load();
+            if (safeProgress) {
+                safeProgress->disconnect();
+                safeProgress->hide();
+                safeProgress->deleteLater();
+            }
+            if (wasCancelled) {
                 return;
             }
             if (!ok) {
-                QMessageBox::critical(parentWidget, tr("Update Failed"), err);
+                QMessageBox::critical(safeParent.data(), tr("Update Failed"), err);
                 return;
             }
 
             QMessageBox::information(
-                parentWidget,
+                safeParent.data(),
                 tr("Installing Bitcoin+ v%1").arg(info.version),
                 tr("Download verified (SHA-256 matched).\n\n"
                    "Bitcoin+ will now close and launch the v%1 installer.")
                     .arg(info.version));
 
-            if (!QProcess::startDetached(destPath, {})) {
-                QMessageBox::critical(parentWidget, tr("Launch Failed"),
-                                      tr("Could not start installer at:\n%1").arg(destPath));
+            const std::wstring wDest = destPath.toStdWString();
+            const std::wstring wDir = QDir::toNativeSeparators(QDir::tempPath()).toStdWString();
+            HWND hwnd = safeParent ? reinterpret_cast<HWND>(safeParent->winId()) : nullptr;
+            HINSTANCE hRes = ShellExecuteW(hwnd, L"open", wDest.c_str(), nullptr, wDir.c_str(), SW_SHOWNORMAL);
+            if (reinterpret_cast<intptr_t>(hRes) <= 32) {
+                hRes = ShellExecuteW(hwnd, L"runas", wDest.c_str(), nullptr, wDir.c_str(), SW_SHOWNORMAL);
+            }
+            if (reinterpret_cast<intptr_t>(hRes) <= 32) {
+                QMessageBox::critical(
+                    safeParent.data(),
+                    tr("Launch Failed"),
+                    tr("Could not start installer at:\n%1\n(ShellExecute code: %2)")
+                        .arg(destPath)
+                        .arg(static_cast<qint64>(reinterpret_cast<intptr_t>(hRes))));
                 return;
             }
             QApplication::quit();

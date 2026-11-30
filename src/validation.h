@@ -381,7 +381,24 @@ bool GetTransaction(const TxId &txid, CTransactionRef &txOut,
 bool ActivateBestChain(
     const Config &config, CValidationState &state,
     std::shared_ptr<const CBlock> pblock = std::shared_ptr<const CBlock>());
+struct DailyEmissionInfo {
+    bool active{false};
+    int64_t dayIndex{0};
+    const char *tier{"legacy"};
+    bool unlimited{true};
+    Amount dailyCap{Amount::zero()};
+    Amount emittedBefore{Amount::zero()};
+    bool throttled{false};
+    Amount throttledReward{Amount::zero()};
+};
+
+DailyEmissionInfo GetDailyEmissionInfo(const CBlockIndex *pindexPrev,
+                                       int nHeight,
+                                       const Consensus::Params &consensusParams);
 Amount GetBlockSubsidy(int nHeight, const Consensus::Params &consensusParams);
+Amount GetBlockSubsidy(const CBlockIndex *pindexPrev,
+                       int nHeight,
+                       const Consensus::Params &consensusParams);
 
 /**
  * Guess verification progress (as a fraction between 0.0=genesis and
