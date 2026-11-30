@@ -9,7 +9,7 @@ set(CMAKE_USER_MAKE_RULES_OVERRIDE
 )
 
 project(bitcoinplus
-	VERSION 2.3.0
+	VERSION 2.4.0
 	DESCRIPTION "BitcoinPlus is a full node implementation of the Bitcoin+ multi-algo protocol."
 	HOMEPAGE_URL "https://stratumplus.org"
 )

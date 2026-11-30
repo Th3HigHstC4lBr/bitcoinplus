@@ -53,6 +53,10 @@ uint32_t GetNextASERTWorkRequired(const CBlockIndex *pindexPrev,
                                   const Consensus::Params &params,
                                   const CBlockIndex *pindexAnchorBlock) noexcept;
 
+uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
+                                 const CBlockHeader *pblock,
+                                 const Consensus::Params &params) noexcept;
+
 /**
  * ASERT caches a special block index for efficiency. If block indices are
  * freed then this needs to be called to ensure no dangling pointer when a new

@@ -216,6 +216,14 @@ public:
         consensus.algoASERTHalfLife[ALGO_SHA256T]  = 48 * 60 * 60;
         consensus.algoWorkShift[ALGO_SHA256T]      = 16;
 
+        // Bitcoin+ v2.4.0: Activate fast per-algorithm LWMA-1 difficulty adjustment at
+        // block #1000 so each PoW track (ASIC, CPU, GPU) adapts smoothly within a few
+        // blocks with zero idle catch-up debt, preserving all existing blocks and coins.
+        consensus.lwmaHeight = 1000;
+        consensus.lwmaAveragingWindow = 15;
+        consensus.lwmaIdleGraceMultiplier = 3;
+        consensus.lwmaIdleHalfLife = 6 * 60 * 60;
+
         // UAHF and every later upgrade are always on.
         consensus.uahfHeight = 0;
         consensus.daaHeight = 0;

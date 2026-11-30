@@ -12,11 +12,11 @@
 
 ## Key Features
 
-- **3 Independent Proof-of-Work Tracks:**
-  - **ASIC (`SHA-256d`)** — 24 min target spacing, 12-hour ASERT half-life (`stratum+tcp://mine.stratumplus.org:4444`)
-  - **CPU (`Yespower`)** — 24 min target spacing, 48-hour ASERT half-life (`stratum+tcp://mine.stratumplus.org:4448`)
-  - **GPU (`SHA-256t`)** — 24 min target spacing, 48-hour ASERT half-life (`stratum+tcp://mine.stratumplus.org:4449`)
-  - Combined cadence across all three tracks: ~8 minutes average per block (~180 blocks/day).
+- **3 Independent Proof-of-Work Tracks (with LWMA-1 at Block #1000):**
+  - **ASIC (`SHA-256d`)** — 24 min target spacing (`stratum+tcp://mine.stratumplus.org:4444`)
+  - **CPU (`Yespower`)** — 24 min target spacing (`stratum+tcp://mine.stratumplus.org:4448`)
+  - **GPU (`SHA-256t`)** — 24 min target spacing (`stratum+tcp://mine.stratumplus.org:4449`)
+  - Starting at Block `#1000` (`v2.4.0`), each track uses fast **per-algorithm LWMA-1** difficulty adjustment (15-block window, gentle idle recovery with instant snap-back) so ASIC, CPU, and GPU remain consistent (~8 min combined cadence, ~180 blocks/day) without idle catch-up bursts.
 - **Built-In Desktop CPU & GPU Mining:** `bitcoin-qt.exe` includes an integrated **Mining** tab supporting both Pool Direct-SOLO mode and Solo Local Node mode with selectable CPU threads and OpenCL GPU utilization.
 - **Deterministic Probabilistic Block Rewards (No Halvings):**
   - Derived deterministically from block height via SplitMix64 (`GetBlockSubsidy` in `src/validation.cpp`):

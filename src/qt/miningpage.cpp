@@ -437,18 +437,31 @@ void MiningPage::onToggleGpuMining() {
 }
 
 void MiningPage::refreshStats() {
+    const bool isSolo = m_soloRadio && m_soloRadio->isChecked();
     const auto cs = m_engine->cpuStats();
     m_cpuToggleBtn->setText(cs.running ? tr("Stop CPU Mining") : tr("Start CPU Mining"));
     m_cpuStatusLabel->setText(cs.status);
     m_cpuHashrateLabel->setText(FormatHashrate(cs.hashrate));
-    m_cpuSharesLabel->setText(tr("%1 accepted / %2 rejected").arg(cs.acceptedShares).arg(cs.rejectedShares));
+    if (isSolo && cs.acceptedShares == 0 && cs.rejectedShares == 0) {
+        m_cpuSharesLabel->setText(tr("N/A (Solo — full blocks only)"));
+    } else if (isSolo) {
+        m_cpuSharesLabel->setText(tr("%1 blocks accepted (Solo)").arg(cs.acceptedShares));
+    } else {
+        m_cpuSharesLabel->setText(tr("%1 accepted / %2 rejected").arg(cs.acceptedShares).arg(cs.rejectedShares));
+    }
     m_cpuBlocksLabel->setText(QString::number(cs.blocksFound));
 
     const auto gs = m_engine->gpuStats();
     m_gpuToggleBtn->setText(gs.running ? tr("Stop GPU Mining") : tr("Start GPU Mining"));
     m_gpuStatusLabel->setText(gs.status);
     m_gpuHashrateLabel->setText(FormatHashrate(gs.hashrate));
-    m_gpuSharesLabel->setText(tr("%1 accepted / %2 rejected").arg(gs.acceptedShares).arg(gs.rejectedShares));
+    if (isSolo && gs.acceptedShares == 0 && gs.rejectedShares == 0) {
+        m_gpuSharesLabel->setText(tr("N/A (Solo — full blocks only)"));
+    } else if (isSolo) {
+        m_gpuSharesLabel->setText(tr("%1 blocks accepted (Solo)").arg(gs.acceptedShares));
+    } else {
+        m_gpuSharesLabel->setText(tr("%1 accepted / %2 rejected").arg(gs.acceptedShares).arg(gs.rejectedShares));
+    }
     m_gpuBlocksLabel->setText(QString::number(gs.blocksFound));
 
     const double cpuDiff = NextDifficultyForAlgo(ALGO_YESPOWER);

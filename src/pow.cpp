@@ -14,7 +14,9 @@
 #include <uint256.h>
 #include <util/system.h>
 
+#include <algorithm>
 #include <atomic>
+#include <vector>
 
 static std::atomic<const CBlockIndex *> cachedAnchor{nullptr};
 
@@ -347,6 +349,78 @@ static uint32_t GetNextEDAWorkRequired(const CBlockIndex *pindexPrev,
     return nPow.GetCompact();
 }
 
+uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
+                                 const CBlockHeader *pblock,
+                                 const Consensus::Params &params) noexcept {
+    assert(pindexPrev != nullptr);
+
+    const BPlusAlgo algo = pblock ? pblock->GetAlgo() : ALGO_SHA256D;
+    const arith_uint256 powLimit = UintToArith256(
+        params.fMultiAlgo ? params.algoPowLimit[algo] : params.powLimit);
+    const int64_t T = params.fMultiAlgo ? params.algoTargetSpacing[algo] : params.nPowTargetSpacing;
+    const int64_t N = std::max<int64_t>(2, params.lwmaAveragingWindow);
+
+    std::vector<const CBlockIndex *> algoBlocks;
+    algoBlocks.reserve(static_cast<size_t>(N + 1));
+    for (const CBlockIndex *p = pindexPrev;
+         p && p->nHeight > 0 && static_cast<int64_t>(algoBlocks.size()) < N + 1;
+         p = p->pprev) {
+        if (!params.fMultiAlgo || GetBlockAlgo(p->nVersion) == algo) {
+            algoBlocks.push_back(p);
+        }
+    }
+
+    if (algoBlocks.size() < 2) {
+        return params.fMultiAlgo ? params.algoInitialPowBits[algo] : powLimit.GetCompact();
+    }
+
+    std::reverse(algoBlocks.begin(), algoBlocks.end());
+    const int64_t M = static_cast<int64_t>(algoBlocks.size() - 1);
+    const int64_t kDenom = (M * (M + 1)) / 2;
+    const uint64_t targetDivisor = static_cast<uint64_t>(M * kDenom * T);
+
+    int64_t sumWeightedSolvetimes = 0;
+    arith_uint256 sumTarget;
+    int64_t prevTime = algoBlocks[0]->GetBlockTime();
+
+    for (int64_t i = 1; i <= M; ++i) {
+        int64_t thisTime = algoBlocks[static_cast<size_t>(i)]->GetBlockTime();
+        if (thisTime <= prevTime) {
+            thisTime = prevTime + 1;
+        }
+        const int64_t solvetime = std::clamp<int64_t>(thisTime - prevTime, 1, 6 * T);
+        prevTime = thisTime;
+
+        sumWeightedSolvetimes += i * solvetime;
+
+        arith_uint256 t;
+        t.SetCompact(algoBlocks[static_cast<size_t>(i)]->nBits);
+        sumTarget += t / targetDivisor;
+    }
+
+    const int64_t minWeightedSolvetime = std::max<int64_t>(1, (kDenom * T) / 10);
+    if (sumWeightedSolvetimes < minWeightedSolvetime) {
+        sumWeightedSolvetimes = minWeightedSolvetime;
+    }
+
+    arith_uint256 nextTarget = sumTarget * static_cast<uint64_t>(sumWeightedSolvetimes);
+    if (nextTarget == 0) {
+        nextTarget = arith_uint256(1);
+    } else if (nextTarget > powLimit) {
+        nextTarget = powLimit;
+    }
+
+    // Gentle idle-track relaxation computed strictly from committed chain timestamps.
+    // Once any miner solves a block on this track, idleTime resets to 0 and snaps back.
+    const int64_t idleTime = pindexPrev->GetBlockTime() - algoBlocks.back()->GetBlockTime();
+    const int64_t idleGrace = params.lwmaIdleGraceMultiplier * T;
+    if (idleTime > idleGrace && params.lwmaIdleHalfLife > 0 && nextTarget < powLimit) {
+        nextTarget = CalculateASERT(nextTarget, 0, idleTime - idleGrace, 0, powLimit, params.lwmaIdleHalfLife);
+    }
+
+    return nextTarget.GetCompact();
+}
+
 uint32_t GetNextWorkRequired(const CBlockIndex *pindexPrev,
                              const CBlockHeader *pblock,
                              const Consensus::Params &params) {
@@ -360,6 +434,10 @@ uint32_t GetNextWorkRequired(const CBlockIndex *pindexPrev,
             return UintToArith256(params.algoPowLimit[algo]).GetCompact();
         }
         return pindexPrev->nBits;
+    }
+
+    if (params.fMultiAlgo && pindexPrev->nHeight + 1 >= params.lwmaHeight) {
+        return GetNextLWMAWorkRequired(pindexPrev, pblock, params);
     }
 
     if (IsAxionEnabled(params, pindexPrev)) {

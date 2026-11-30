@@ -97,6 +97,12 @@ struct Params {
     std::array<int64_t, NUM_ALGOS> algoASERTHalfLife{};
     std::array<uint8_t, NUM_ALGOS> algoWorkShift{};
 
+    /** Per-algorithm LWMA-1 difficulty upgrade (Bitcoin+ v2.4.0) */
+    int lwmaHeight{std::numeric_limits<int>::max()};
+    int64_t lwmaAveragingWindow{15};
+    int64_t lwmaIdleGraceMultiplier{3};
+    int64_t lwmaIdleHalfLife{6 * 60 * 60};
+
     /** Used by the ASERT DAA activated after Nov. 15, 2020 */
     struct ASERTAnchor {
         int nHeight;
