@@ -365,6 +365,10 @@ uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
             maxTarget = baselineTarget;
         }
     }
+    if (params.fMultiAlgo && params.algoBaselinePowBits[algo] != 0 &&
+        params.lwmaTargetSpacing[algo] <= 0) {
+        return maxTarget.GetCompact();
+    }
     const int64_t T = (params.fMultiAlgo && params.lwmaTargetSpacing[algo] > 0)
                           ? params.lwmaTargetSpacing[algo]
                           : (params.fMultiAlgo ? params.algoTargetSpacing[algo] : params.nPowTargetSpacing);

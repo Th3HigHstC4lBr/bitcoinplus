@@ -216,23 +216,23 @@ public:
         consensus.algoASERTHalfLife[ALGO_SHA256T]  = 48 * 60 * 60;
         consensus.algoWorkShift[ALGO_SHA256T]      = 16;
 
-        // Bitcoin+ v2.5.0: Activate independent per-algorithm LWMA-1 with solo baseline
-        // difficulty floors and a 45s/track (~15s combined) P2P safety valve at Block #600.
-        //   * SHA-256d (ASIC): baseline 0x1a0132c7 (diff ~14.0M -> ~10 min at 100 TH/s)
-        //   * Yespower (CPU):  baseline 0x1e138800 (diff ~0.00020 -> ~7-14 min per 1-2 kH/s CPU)
-        //   * SHA-256t (GPU):  baseline 0x1c01b4e6 (diff ~150.0 -> ~10-15 min per 0.7-1 GH/s GPU)
+        // Bitcoin+ v2.5.1: Activate fixed isolated per-algorithm solo difficulties at
+        // Block #600 with unlimited hashrate / block speed scaling (`lwmaTargetSpacing = 0`):
+        //   * SHA-256d (ASIC): fixed 0x1a020067 (diff ~8.38M -> ~6.00 min at 100 TH/s)
+        //   * Yespower (CPU):  fixed 0x1e138800 (diff ~0.00020 -> ~7-14 min per 1-2 kH/s CPU)
+        //   * SHA-256t (GPU):  fixed 0x1c01b4e6 (diff ~150.0 -> ~10-15 min per 0.7-1 GH/s GPU)
         consensus.lwmaHeight = 600;
         consensus.lwmaAveragingWindow = 15;
-        consensus.lwmaTargetSpacing[ALGO_SHA256D]   = 45;
-        consensus.lwmaTargetSpacing[ALGO_YESPOWER]  = 45;
-        consensus.lwmaTargetSpacing[ALGO_SHA256T]   = 45;
-        consensus.algoBaselinePowBits[ALGO_SHA256D]  = 0x1a0132c7;
+        consensus.lwmaTargetSpacing[ALGO_SHA256D]   = 0;
+        consensus.lwmaTargetSpacing[ALGO_YESPOWER]  = 0;
+        consensus.lwmaTargetSpacing[ALGO_SHA256T]   = 0;
+        consensus.algoBaselinePowBits[ALGO_SHA256D]  = 0x1a020067;
         consensus.algoBaselinePowBits[ALGO_YESPOWER] = 0x1e138800;
         consensus.algoBaselinePowBits[ALGO_SHA256T]  = 0x1c01b4e6;
         consensus.lwmaIdleGraceSeconds = 10 * 60;
         consensus.lwmaIdleHalfLife = 30 * 60;
 
-        // Running daily emission lottery regime activates alongside v2.5.0 at Block #600.
+        // Running daily emission lottery regime activates alongside v2.5.1 at Block #600.
         consensus.dailyLotteryHeight = 600;
 
         // UAHF and every later upgrade are always on.
