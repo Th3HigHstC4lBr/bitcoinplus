@@ -270,10 +270,15 @@ void TransactionView::setModel(WalletModel *_model) {
                 _model->getOptionsModel()->getThirdPartyTxUrls(), "|");
             for (int i = 0; i < listUrls.size(); ++i) {
                 const auto url = listUrls[i].trimmed();
-                const auto host = QUrl(url, QUrl::StrictMode).host();
+                QString urlForHost = url;
+                urlForHost.replace("%s", "tx");
+                const auto host = QUrl(urlForHost, QUrl::StrictMode).host();
                 if (!host.isEmpty() && OptionsModel::isValidThirdPartyTxUrlString(url)) {
-                    // use host as menu item label
-                    QAction *thirdPartyTxUrlAction = new QAction(host, this);
+                    const QString actionLabel =
+                        (host == QLatin1String("stratumplus.org"))
+                            ? tr("Open in Bitcoin+ Explorer (%1)").arg(host)
+                            : host;
+                    QAction *thirdPartyTxUrlAction = new QAction(actionLabel, this);
                     if (i == 0) {
                         contextMenu->addSeparator();
                     }

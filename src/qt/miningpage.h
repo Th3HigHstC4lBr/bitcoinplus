@@ -91,6 +91,8 @@ private:
     QTimer *m_diffTimer{nullptr};
 
     void populateDefaultAddress();
+    void loadSettings();
+    void saveSettings() const;
     QString currentAddressOrPlaceholder() const;
     QString currentWorkerOrDefault() const;
 };

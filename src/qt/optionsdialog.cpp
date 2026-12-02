@@ -108,10 +108,6 @@ OptionsDialog::OptionsDialog(QWidget *parent, bool enableWallet)
         ui->openBitcoinConfButton->toolTip().arg(PACKAGE_NAME));
 
     ui->lang->setToolTip(ui->lang->toolTip().arg(PACKAGE_NAME));
-    {
-        QSettings settings;
-        ui->checkForUpdatesAuto->setChecked(settings.value("fCheckForUpdates", true).toBool());
-    }
     ui->lang->addItem(QString("(") + tr("default") + QString(")"),
                       QVariant(""));
     for (const QString &langStr : translations.entryList()) {
@@ -133,7 +129,7 @@ OptionsDialog::OptionsDialog(QWidget *parent, bool enableWallet)
                               QVariant(langStr));
         }
     }
-    ui->thirdPartyTxUrls->setPlaceholderText("https://example.com/tx/%s");
+    ui->thirdPartyTxUrls->setPlaceholderText("https://stratumplus.org/explorer.html#tx/%s");
 
     ui->unit->setModel(new BitcoinUnits(this));
 
@@ -247,6 +243,7 @@ void OptionsDialog::setCurrentTab(OptionsDialog::Tab tab) {
 void OptionsDialog::setMapper() {
     /* Main */
     mapper->addMapping(ui->bitcoinAtStartup, OptionsModel::StartAtStartup);
+    mapper->addMapping(ui->checkForUpdatesAuto, OptionsModel::CheckForUpdates);
     mapper->addMapping(ui->threadsScriptVerif,
                        OptionsModel::ThreadsScriptVerif);
     mapper->addMapping(ui->databaseCache, OptionsModel::DatabaseCache);
@@ -258,8 +255,6 @@ void OptionsDialog::setMapper() {
                        OptionsModel::SpendZeroConfChange);
     mapper->addMapping(ui->coinControlFeatures,
                        OptionsModel::CoinControlFeatures);
-    mapper->addMapping(ui->allowLegacyP2PKH,
-                       OptionsModel::AllowLegacyP2PKH);
 
     /* Network */
     mapper->addMapping(ui->mapPortUpnp, OptionsModel::MapPortUPnP);
@@ -333,7 +328,6 @@ void OptionsDialog::on_checkUpdatesButton_clicked() {
 }
 
 void OptionsDialog::on_okButton_clicked() {
-    QSettings().setValue("fCheckForUpdates", ui->checkForUpdatesAuto->isChecked());
     mapper->submit();
     accept();
     updateDefaultProxyNets();

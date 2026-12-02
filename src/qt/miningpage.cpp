@@ -35,6 +35,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
+#include <QSettings>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTextEdit>
@@ -98,7 +99,7 @@ MiningPage::MiningPage(const PlatformStyle *platformStyle, QWidget *parent)
 
     QLabel *subLabel = new QLabel(
         tr("Mine directly to your BPLUS wallet with 0% pool fee via stratumplus.org, or solo-mine directly against your local node. "
-           "Each algorithm (ASIC SHA-256d, CPU Yespower, GPU SHA-256t) runs its own independent 24-minute difficulty track."),
+           "Each algorithm (ASIC SHA-256d, CPU Yespower, GPU SHA-256t) runs its own isolated solo-baseline difficulty track with unlimited hashrate scaling and a deterministic daily UTC emission lottery."),
         container);
     subLabel->setWordWrap(true);
     root->addWidget(subLabel);
@@ -268,31 +269,51 @@ MiningPage::MiningPage(const PlatformStyle *platformStyle, QWidget *parent)
     extLayout->addWidget(m_externalInstructions);
     root->addWidget(extBox);
 
+    // Load persisted user preferences before wiring change signals
+    loadSettings();
+
     // Connections
     connect(m_cpuCoresSlider, &QSlider::valueChanged, m_cpuCoresSpin, &QSpinBox::setValue);
     connect(m_cpuCoresSpin, qOverload<int>(&QSpinBox::valueChanged), m_cpuCoresSlider, &QSlider::setValue);
     connect(m_cpuCoresSpin, qOverload<int>(&QSpinBox::valueChanged), this, [this](int val) {
         m_engine->setCpuCores(val);
+        saveSettings();
+        refreshExternalCommands();
     });
 
     connect(m_gpuUtilSlider, &QSlider::valueChanged, m_gpuUtilSpin, &QSpinBox::setValue);
     connect(m_gpuUtilSpin, qOverload<int>(&QSpinBox::valueChanged), m_gpuUtilSlider, &QSlider::setValue);
     connect(m_gpuUtilSpin, qOverload<int>(&QSpinBox::valueChanged), this, [this](int val) {
         m_engine->setGpuUtilization(val);
+        saveSettings();
     });
 
-    connect(m_poolRadio, &QRadioButton::toggled, this, &MiningPage::onModeChanged);
+    connect(m_poolRadio, &QRadioButton::toggled, this, [this]() {
+        onModeChanged();
+        saveSettings();
+    });
     connect(m_localPoolCheck, &QCheckBox::toggled, this, [this](bool local) {
         const QString h = local ? QStringLiteral("127.0.0.1") : QStringLiteral("mine.stratumplus.org");
         m_cpuHostEdit->setText(h);
         m_gpuHostEdit->setText(h);
+        saveSettings();
     });
     connect(m_newAddrButton, &QPushButton::clicked, this, &MiningPage::onGenerateAddress);
     connect(m_cpuToggleBtn, &QPushButton::clicked, this, &MiningPage::onToggleCpuMining);
     connect(m_gpuToggleBtn, &QPushButton::clicked, this, &MiningPage::onToggleGpuMining);
     connect(m_gpuRefreshBtn, &QPushButton::clicked, this, &MiningPage::onRefreshGpuDevices);
-    connect(m_addressEdit, &QLineEdit::textChanged, this, &MiningPage::refreshExternalCommands);
-    connect(m_workerEdit, &QLineEdit::textChanged, this, &MiningPage::refreshExternalCommands);
+    connect(m_addressEdit, &QLineEdit::textChanged, this, [this]() {
+        refreshExternalCommands();
+        saveSettings();
+    });
+    connect(m_workerEdit, &QLineEdit::textChanged, this, [this]() {
+        refreshExternalCommands();
+        saveSettings();
+    });
+    connect(m_cpuHostEdit, &QLineEdit::textChanged, this, [this]() { saveSettings(); });
+    connect(m_cpuPortSpin, qOverload<int>(&QSpinBox::valueChanged), this, [this]() { saveSettings(); });
+    connect(m_gpuHostEdit, &QLineEdit::textChanged, this, [this]() { saveSettings(); });
+    connect(m_gpuPortSpin, qOverload<int>(&QSpinBox::valueChanged), this, [this]() { saveSettings(); });
 
     connect(m_copyAsicBtn, &QPushButton::clicked, this, [this]() {
         QApplication::clipboard()->setText(QStringLiteral("stratum+tcp://mine.stratumplus.org:4444"));
@@ -321,8 +342,74 @@ MiningPage::MiningPage(const PlatformStyle *platformStyle, QWidget *parent)
 }
 
 MiningPage::~MiningPage() {
+    saveSettings();
     m_engine->stopCpu();
     m_engine->stopGpu();
+}
+
+void MiningPage::loadSettings() {
+    QSettings settings;
+    const QString savedAddr = settings.value(QStringLiteral("mining/payoutAddress")).toString().trimmed();
+    if (!savedAddr.isEmpty()) {
+        m_addressEdit->setText(savedAddr);
+    }
+    const QString savedWorker = settings.value(QStringLiteral("mining/workerName")).toString().trimmed();
+    if (!savedWorker.isEmpty()) {
+        m_workerEdit->setText(savedWorker);
+    }
+    const int maxCores = MiningEngine::maxCpuCores();
+    if (settings.contains(QStringLiteral("mining/cpuCores"))) {
+        const int cores = std::clamp(settings.value(QStringLiteral("mining/cpuCores")).toInt(), 1, maxCores);
+        m_cpuCoresSpin->setValue(cores);
+        m_cpuCoresSlider->setValue(cores);
+    }
+    if (settings.contains(QStringLiteral("mining/gpuUtil"))) {
+        const int util = std::clamp(settings.value(QStringLiteral("mining/gpuUtil")).toInt(), 10, 100);
+        m_gpuUtilSpin->setValue(util);
+        m_gpuUtilSlider->setValue(util);
+    }
+    const QString mode = settings.value(QStringLiteral("mining/mode"), QStringLiteral("pool")).toString();
+    if (mode == QLatin1String("solo")) {
+        m_soloRadio->setChecked(true);
+    } else {
+        m_poolRadio->setChecked(true);
+    }
+    const bool localPool = settings.value(QStringLiteral("mining/localPool"), false).toBool();
+    m_localPoolCheck->setChecked(localPool);
+
+    const QString cpuHost = settings.value(QStringLiteral("mining/cpuHost")).toString().trimmed();
+    if (!cpuHost.isEmpty()) {
+        m_cpuHostEdit->setText(cpuHost);
+    } else if (localPool) {
+        m_cpuHostEdit->setText(QStringLiteral("127.0.0.1"));
+    }
+    if (settings.contains(QStringLiteral("mining/cpuPort"))) {
+        m_cpuPortSpin->setValue(std::clamp(settings.value(QStringLiteral("mining/cpuPort")).toInt(), 1, 65535));
+    }
+
+    const QString gpuHost = settings.value(QStringLiteral("mining/gpuHost")).toString().trimmed();
+    if (!gpuHost.isEmpty()) {
+        m_gpuHostEdit->setText(gpuHost);
+    } else if (localPool) {
+        m_gpuHostEdit->setText(QStringLiteral("127.0.0.1"));
+    }
+    if (settings.contains(QStringLiteral("mining/gpuPort"))) {
+        m_gpuPortSpin->setValue(std::clamp(settings.value(QStringLiteral("mining/gpuPort")).toInt(), 1, 65535));
+    }
+}
+
+void MiningPage::saveSettings() const {
+    QSettings settings;
+    settings.setValue(QStringLiteral("mining/payoutAddress"), m_addressEdit->text().trimmed());
+    settings.setValue(QStringLiteral("mining/workerName"), m_workerEdit->text().trimmed());
+    settings.setValue(QStringLiteral("mining/cpuCores"), m_cpuCoresSpin->value());
+    settings.setValue(QStringLiteral("mining/gpuUtil"), m_gpuUtilSpin->value());
+    settings.setValue(QStringLiteral("mining/mode"), m_soloRadio->isChecked() ? QStringLiteral("solo") : QStringLiteral("pool"));
+    settings.setValue(QStringLiteral("mining/localPool"), m_localPoolCheck->isChecked());
+    settings.setValue(QStringLiteral("mining/cpuHost"), m_cpuHostEdit->text().trimmed());
+    settings.setValue(QStringLiteral("mining/cpuPort"), m_cpuPortSpin->value());
+    settings.setValue(QStringLiteral("mining/gpuHost"), m_gpuHostEdit->text().trimmed());
+    settings.setValue(QStringLiteral("mining/gpuPort"), m_gpuPortSpin->value());
 }
 
 void MiningPage::setClientModel(ClientModel *clientModel) {
@@ -339,25 +426,32 @@ void MiningPage::populateDefaultAddress() {
     if (!m_walletModel || !m_addressEdit->text().trimmed().isEmpty()) {
         return;
     }
+    const auto &params = GetConfig().GetChainParams();
     const auto addrs = m_walletModel->wallet().getAddresses();
     for (const auto &wa : addrs) {
         if (wa.is_mine) {
-            m_addressEdit->setText(QString::fromStdString(EncodeLegacyAddr(wa.dest, GetConfig().GetChainParams())));
+            const QString candidate = QString::fromStdString(EncodeLegacyAddr(wa.dest, params));
+            // Keep the reserved Founder Vault address out of auto-populated mining payouts.
+            if (candidate == QLatin1String("BQLR5jNQtjapuqqppX289DEp2AkW2XVHQG")) {
+                continue;
+            }
+            m_addressEdit->setText(candidate);
+            saveSettings();
             return;
         }
     }
-    // Brand-new wallet with no receiving address yet: auto-generate one silently so
-    // first-time users can click Start CPU / GPU Mining immediately.
+    // Brand-new wallet (or founder-only wallet) with no dedicated receiving address yet:
+    // auto-generate one silently so users can click Start CPU / GPU Mining immediately.
     AddressTableModel *atm = m_walletModel->getAddressTableModel();
     if (!atm) return;
     QString newAddr = atm->addRow(AddressTableModel::Receive, tr("Mining Payout"), QString(), OutputType::LEGACY);
     if (!newAddr.isEmpty()) {
-        const auto &params = GetConfig().GetChainParams();
         const CTxDestination dest = DecodeDestination(newAddr.toStdString(), params);
         if (IsValidDestination(dest)) {
             newAddr = QString::fromStdString(EncodeLegacyAddr(dest, params));
         }
         m_addressEdit->setText(newAddr);
+        saveSettings();
     }
 }
 

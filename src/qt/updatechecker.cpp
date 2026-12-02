@@ -91,7 +91,9 @@ bool HttpFetchWin(const QString &urlStr,
         return false;
     }
 
-    HINTERNET hSession = WinHttpOpen(L"BitcoinPlus-Updater/2.5.1",
+    const std::wstring wUserAgent =
+        (QStringLiteral("BitcoinPlus-Updater/") + UpdateChecker::currentVersion()).toStdWString();
+    HINTERNET hSession = WinHttpOpen(wUserAgent.c_str(),
                                      WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                      WINHTTP_NO_PROXY_NAME,
                                      WINHTTP_NO_PROXY_BYPASS,

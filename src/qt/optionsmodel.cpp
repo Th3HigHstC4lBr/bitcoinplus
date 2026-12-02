@@ -26,6 +26,8 @@
 #include <QUrl>
 
 const char *DEFAULT_GUI_PROXY_HOST = "127.0.0.1";
+static constexpr const char *DEFAULT_THIRD_PARTY_TX_URLS =
+    "https://stratumplus.org/explorer.html#tx/%s";
 
 static const QString GetDefaultProxyAddress();
 
@@ -89,9 +91,16 @@ void OptionsModel::Init(bool resetSettings) {
     }
 
     if (!settings.contains("strThirdPartyTxUrls")) {
-        settings.setValue("strThirdPartyTxUrls", "");
+        settings.setValue("strThirdPartyTxUrls", DEFAULT_THIRD_PARTY_TX_URLS);
     }
-    strThirdPartyTxUrls = settings.value("strThirdPartyTxUrls", "").toString();
+    strThirdPartyTxUrls =
+        settings.value("strThirdPartyTxUrls", DEFAULT_THIRD_PARTY_TX_URLS)
+            .toString();
+
+    if (!settings.contains("fCheckForUpdates")) {
+        settings.setValue("fCheckForUpdates", true);
+    }
+    fCheckForUpdates = settings.value("fCheckForUpdates", true).toBool();
 
     if (!settings.contains("fCoinControlFeatures")) {
         settings.setValue("fCoinControlFeatures", false);
@@ -378,6 +387,8 @@ QVariant OptionsModel::data(const QModelIndex &index, int role) const {
                 return settings.value("nThreadsScriptVerif");
             case Listen:
                 return settings.value("fListen");
+            case CheckForUpdates:
+                return fCheckForUpdates;
             default:
                 return QVariant();
         }
@@ -548,6 +559,10 @@ bool OptionsModel::setData(const QModelIndex &index, const QVariant &value,
                     setRestartRequired(true);
                 }
                 break;
+            case CheckForUpdates:
+                fCheckForUpdates = value.toBool();
+                settings.setValue("fCheckForUpdates", fCheckForUpdates);
+                break;
             default:
                 break;
         }
@@ -595,6 +610,22 @@ void OptionsModel::checkAndMigrate() {
         if (settingsVersion < 130000 && settings.contains("nDatabaseCache") &&
             settings.value("nDatabaseCache").toLongLong() == 100) {
             settings.setValue("nDatabaseCache", (qint64)nDefaultDbCache);
+        }
+
+        // Bitcoin+ v2.5.2: enable UPnP/NAT-PMP port mapping and default
+        // explorer transaction URL for upgrading nodes that previously had
+        // empty/off defaults.
+        if (settingsVersion < 2050200) {
+            if (!settings.contains("strThirdPartyTxUrls") ||
+                settings.value("strThirdPartyTxUrls").toString().trimmed().isEmpty()) {
+                settings.setValue("strThirdPartyTxUrls", DEFAULT_THIRD_PARTY_TX_URLS);
+            }
+            if (DEFAULT_UPNP) {
+                settings.setValue("fUseUPnP", true);
+            }
+            if (DEFAULT_NATPMP) {
+                settings.setValue("fUseNatpmp", true);
+            }
         }
 
         settings.setValue(strSettingsVersionKey, CLIENT_VERSION);

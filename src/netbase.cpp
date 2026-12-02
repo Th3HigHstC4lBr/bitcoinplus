@@ -67,6 +67,10 @@ std::string GetNetworkName(Network net) {
             return "ipv6";
         case NET_ONION:
             return "onion";
+        case NET_I2P:
+            return "i2p";
+        case NET_CJDNS:
+            return "cjdns";
         default:
             return "";
     }

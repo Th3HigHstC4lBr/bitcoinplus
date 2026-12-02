@@ -906,7 +906,7 @@ QString formatServicesStr(quint64 mask) {
                     strList.append("XTHIN");
                     break;
                 case NODE_BITCOIN_CASH:
-                    strList.append("CASH");
+                    strList.append("BPLUS");
                     break;
                 case NODE_GRAPHENE:
                     strList.append("GRAPHENE");

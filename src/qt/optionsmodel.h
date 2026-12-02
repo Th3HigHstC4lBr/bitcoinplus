@@ -54,6 +54,7 @@ public:
         Listen,              // bool
         AllowLegacyP2PKH,    // bool
         AllowLegacyP2SH,     // bool
+        CheckForUpdates,     // bool
         OptionIDRowCount,    // Keep as final entry
     };
 
@@ -76,6 +77,7 @@ public:
     int getDisplayUnit() const { return nDisplayUnit; }
     QString getThirdPartyTxUrls() const { return strThirdPartyTxUrls; }
     bool getCoinControlFeatures() const { return fCoinControlFeatures; }
+    bool getCheckForUpdates() const { return fCheckForUpdates; }
     const QString &getOverriddenByCommandLine() {
         return strOverriddenByCommandLine;
     }
@@ -99,6 +101,7 @@ private:
     int nDisplayUnit;
     QString strThirdPartyTxUrls;
     bool fCoinControlFeatures;
+    bool fCheckForUpdates{true};
     /* settings that were overridden by command-line */
     QString strOverriddenByCommandLine;
 

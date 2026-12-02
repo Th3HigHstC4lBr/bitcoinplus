@@ -302,9 +302,10 @@ public:
                uint256S("f3f5579db1d6c35e82953a35220c53a0fe92cc33a3e61a37ac6e5db1"
                         "06b0a17e"));
 
-        // Seed node operated on stratumplus.org.
+        // Seed nodes operated on stratumplus.org.
         vSeeds.clear();
         vSeeds.emplace_back("seed.stratumplus.org");
+        vSeeds.emplace_back("mine.stratumplus.org");
         vFixedSeeds.clear();
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<uint8_t>(1, 25);
@@ -452,13 +453,6 @@ public:
 
         vFixedSeeds.clear();
         vSeeds.clear();
-        // nodes with support for servicebits filtering should be at the top
-        // BCHD
-        vSeeds.emplace_back("testnet-seed.bchd.cash");
-        // Loping.net
-        vSeeds.emplace_back("seed.tbch.loping.net");
-        // Bitcoin Unlimited
-        vSeeds.emplace_back("testnet-seed.bitcoinunlimited.info");
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<uint8_t>(1, 111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<uint8_t>(1, 196);
@@ -466,7 +460,6 @@ public:
         base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
         cashaddrPrefix = "bplustest";
-        vFixedSeeds.assign(std::begin(pnSeed6_testnet3), std::end(pnSeed6_testnet3));
 
         fDefaultConsistencyChecks = false;
         fRequireStandard = false;
@@ -672,14 +665,6 @@ public:
 
         vFixedSeeds.clear();
         vSeeds.clear();
-        // nodes with support for servicebits filtering should be at the top
-        vSeeds.emplace_back("testnet4-seed-bch.toom.im");
-        // Loping.net
-        vSeeds.emplace_back("seed.tbch4.loping.net");
-        // Flowee
-        vSeeds.emplace_back("testnet4-seed.flowee.cash");
-        // Jason Dreyzehner
-        vSeeds.emplace_back("testnet4.bitjson.com");
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<uint8_t>(1, 111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<uint8_t>(1, 196);
@@ -687,7 +672,6 @@ public:
         base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
         cashaddrPrefix = "bplustest";
-        vFixedSeeds.assign(std::begin(pnSeed6_testnet4), std::end(pnSeed6_testnet4));
 
         fDefaultConsistencyChecks = false;
         fRequireStandard = true;
@@ -867,10 +851,6 @@ public:
 
         vFixedSeeds.clear();
         vSeeds.clear();
-        // nodes with support for servicebits filtering should be at the top
-        vSeeds.emplace_back("scalenet-seed-bch.toom.im");
-        // Loping.net
-        vSeeds.emplace_back("seed.sbch.loping.net");
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<uint8_t>(1, 111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<uint8_t>(1, 196);
@@ -878,7 +858,6 @@ public:
         base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
         cashaddrPrefix = "bplustest";
-        vFixedSeeds.assign(std::begin(pnSeed6_scalenet), std::end(pnSeed6_scalenet));
 
         fDefaultConsistencyChecks = false;
         fRequireStandard = false;
@@ -1030,10 +1009,6 @@ public:
 
         vFixedSeeds.clear();
         vSeeds.clear();
-        // Jason Dreyzehner
-        vSeeds.emplace_back("chipnet.bitjson.com");
-        // Loping.net
-        vSeeds.emplace_back("seed.cbch.loping.net");
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<uint8_t>(1, 111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<uint8_t>(1, 196);
@@ -1041,7 +1016,6 @@ public:
         base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
         cashaddrPrefix = "bplustest";
-        vFixedSeeds.assign(std::begin(pnSeed6_chipnet), std::end(pnSeed6_chipnet));
 
         fDefaultConsistencyChecks = false;
         fRequireStandard = true;
