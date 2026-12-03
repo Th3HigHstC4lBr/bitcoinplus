@@ -1094,7 +1094,35 @@ DailyEmissionInfo GetDailyEmissionInfo(const CBlockIndex *pindexPrev,
     DailyEmissionInfo info;
     info.throttledReward = BPLUS_THROTTLED_REWARD;
 
-    if (pindexPrev == nullptr || nHeight < consensusParams.dailyLotteryHeight || nHeight <= 1) {
+    if (pindexPrev == nullptr || nHeight <= 1 ||
+        nHeight < std::min(consensusParams.dailyLotteryHeight,
+                           consensusParams.wavePacingHeight)) {
+        return info;
+    }
+
+    if (nHeight >= consensusParams.wavePacingHeight) {
+        const WavePacingInfo wave = GetWavePacingInfo(
+            pindexPrev->GetMedianTimePast(), nHeight, consensusParams);
+        info.active = wave.active;
+        info.waveMode = true;
+        info.dayIndex = wave.dayIndex;
+        info.tier = wave.tier;
+        info.prevTier = wave.prevTier;
+        info.nextTier = wave.nextTier;
+        info.waveEvent = wave.waveEvent;
+        info.unlimited = (wave.baseSpeedBps >= 10000);
+        info.dailyCap = Amount::zero();
+        info.emittedBefore = Amount::zero();
+        info.throttled = false;
+        info.throttledReward = Amount::zero();
+        info.baseSpeedBps = wave.baseSpeedBps;
+        info.blendedSpeedBps = wave.blendedSpeedBps;
+        info.eventModBps = wave.eventModBps;
+        info.effectiveSpeedBps = wave.effectiveSpeedBps;
+        return info;
+    }
+
+    if (nHeight < consensusParams.dailyLotteryHeight) {
         return info;
     }
 
@@ -1153,7 +1181,8 @@ DailyEmissionInfo GetDailyEmissionInfo(const CBlockIndex *pindexPrev,
 Amount GetBlockSubsidy(const CBlockIndex *pindexPrev,
                        int nHeight,
                        const Consensus::Params &consensusParams) {
-    if (pindexPrev == nullptr || nHeight < consensusParams.dailyLotteryHeight || nHeight <= 1) {
+    if (pindexPrev == nullptr || nHeight >= consensusParams.wavePacingHeight ||
+        nHeight < consensusParams.dailyLotteryHeight || nHeight <= 1) {
         return GetBlockSubsidy(nHeight, consensusParams);
     }
 

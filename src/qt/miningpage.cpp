@@ -99,7 +99,7 @@ MiningPage::MiningPage(const PlatformStyle *platformStyle, QWidget *parent)
 
     QLabel *subLabel = new QLabel(
         tr("Mine directly to your BPLUS wallet with 0% pool fee via stratumplus.org, or solo-mine directly against your local node. "
-           "Each algorithm (ASIC SHA-256d, CPU Yespower, GPU SHA-256t) runs its own isolated solo-baseline difficulty track with unlimited hashrate scaling and a deterministic daily UTC emission lottery."),
+           "Each algorithm (ASIC SHA-256d, CPU Yespower, GPU SHA-256t) runs its own isolated solo-baseline track scaled smoothly in 24h waves (100% / 80% / 60% / 40% blended across days) with full 0.5–5 BPLUS rewards."),
         container);
     subLabel->setWordWrap(true);
     root->addWidget(subLabel);

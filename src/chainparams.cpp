@@ -235,6 +235,13 @@ public:
         // Running daily emission lottery regime activates alongside v2.5.1 at Block #600.
         consensus.dailyLotteryHeight = 600;
 
+        // Smooth hashrate-scaled wave pacing activates at Block #960 (Bitcoin+ v2.6.0):
+        // Replaces the fixed 300/1000/2500 BPLUS cap and 0.10 BPLUS cliff with
+        // isolated difficulty wave pacing across 4 UTC-day regimes:
+        //   * 32% Unlimited (100%), 30% High (80%), 26% Moderate (60%), 12% Moderate-Low (40%)
+        // smoothly crossfaded over 6h boundaries with +/-10% intra-day waves.
+        consensus.wavePacingHeight = 960;
+
         // UAHF and every later upgrade are always on.
         consensus.uahfHeight = 0;
         consensus.daaHeight = 0;

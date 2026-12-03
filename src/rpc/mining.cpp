@@ -302,12 +302,24 @@ static UniValue getmininginfo(const Config &config,
         const DailyEmissionInfo em =
             GetDailyEmissionInfo(pindexTip, pindexTip->nHeight + 1, consensus);
         UniValue::Object dailyEmission;
-        dailyEmission.reserve(9);
+        dailyEmission.reserve(19);
         dailyEmission.emplace_back("active", em.active);
+        dailyEmission.emplace_back("mode", em.waveMode ? "wave_pacing" : "legacy_cap");
         dailyEmission.emplace_back("activation_height", consensus.dailyLotteryHeight);
+        dailyEmission.emplace_back("wave_activation_height", consensus.wavePacingHeight);
         dailyEmission.emplace_back("day", em.dayIndex);
         dailyEmission.emplace_back("tier", em.tier);
         dailyEmission.emplace_back("unlimited", em.unlimited);
+        if (em.waveMode) {
+            dailyEmission.emplace_back("prev_tier", em.prevTier);
+            dailyEmission.emplace_back("next_tier", em.nextTier);
+            dailyEmission.emplace_back("wave_event", em.waveEvent);
+            dailyEmission.emplace_back("base_speed_pct", em.baseSpeedBps / 100.0);
+            dailyEmission.emplace_back("blended_speed_pct", em.blendedSpeedBps / 100.0);
+            dailyEmission.emplace_back("event_mod_pct", em.eventModBps / 100.0);
+            dailyEmission.emplace_back("effective_speed_pct", em.effectiveSpeedBps / 100.0);
+            dailyEmission.emplace_back("difficulty_multiplier", 10000.0 / std::max(1, em.effectiveSpeedBps));
+        }
         dailyEmission.emplace_back("limit_bplus", em.unlimited ? UniValue() : ValueFromAmount(em.dailyCap));
         dailyEmission.emplace_back("emitted_bplus", ValueFromAmount(em.emittedBefore));
         dailyEmission.emplace_back("throttled", em.throttled);

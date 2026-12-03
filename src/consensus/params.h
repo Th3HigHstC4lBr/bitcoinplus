@@ -108,6 +108,9 @@ struct Params {
     /** Running daily emission lottery regime (Bitcoin+ v2.5.0) */
     int dailyLotteryHeight{std::numeric_limits<int>::max()};
 
+    /** Smooth hashrate-scaled wave pacing regime (Bitcoin+ v2.6.0) */
+    int wavePacingHeight{std::numeric_limits<int>::max()};
+
     /** Used by the ASERT DAA activated after Nov. 15, 2020 */
     struct ASERTAnchor {
         int nHeight;

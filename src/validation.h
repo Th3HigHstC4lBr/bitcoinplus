@@ -383,13 +383,21 @@ bool ActivateBestChain(
     std::shared_ptr<const CBlock> pblock = std::shared_ptr<const CBlock>());
 struct DailyEmissionInfo {
     bool active{false};
+    bool waveMode{false};
     int64_t dayIndex{0};
     const char *tier{"legacy"};
+    const char *prevTier{"unlimited"};
+    const char *nextTier{"unlimited"};
+    const char *waveEvent{"normal"};
     bool unlimited{true};
     Amount dailyCap{Amount::zero()};
     Amount emittedBefore{Amount::zero()};
     bool throttled{false};
     Amount throttledReward{Amount::zero()};
+    int baseSpeedBps{10000};
+    int blendedSpeedBps{10000};
+    int eventModBps{0};
+    int effectiveSpeedBps{10000};
 };
 
 DailyEmissionInfo GetDailyEmissionInfo(const CBlockIndex *pindexPrev,

@@ -57,6 +57,24 @@ uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
                                  const CBlockHeader *pblock,
                                  const Consensus::Params &params) noexcept;
 
+struct WavePacingInfo {
+    bool active{false};
+    int64_t dayIndex{0};
+    int64_t secInDay{0};
+    const char *tier{"unlimited"};
+    const char *prevTier{"unlimited"};
+    const char *nextTier{"unlimited"};
+    const char *waveEvent{"normal"};
+    int baseSpeedBps{10000};
+    int blendedSpeedBps{10000};
+    int eventModBps{0};
+    int effectiveSpeedBps{10000};
+};
+
+WavePacingInfo GetWavePacingInfo(int64_t medianTimePast,
+                                 int nHeight,
+                                 const Consensus::Params &params) noexcept;
+
 /**
  * ASERT caches a special block index for efficiency. If block indices are
  * freed then this needs to be called to ensure no dangling pointer when a new

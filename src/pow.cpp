@@ -349,6 +349,155 @@ static uint32_t GetNextEDAWorkRequired(const CBlockIndex *pindexPrev,
     return nPow.GetCompact();
 }
 
+namespace {
+
+struct WaveTierInfo {
+    const char *name;
+    int speedBps;
+};
+
+struct WaveEventInfo {
+    const char *name;
+    int peakBps;
+};
+
+WaveTierInfo RollWaveTier(int64_t dayIndex) noexcept {
+    uint64_t x = static_cast<uint64_t>(dayIndex) ^ 0x42504C5553574156ULL;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
+    x = x ^ (x >> 31);
+    const uint32_t draw = static_cast<uint32_t>(x % 10000);
+    if (draw < 3200) {
+        return {"unlimited", 10000};
+    }
+    if (draw < 6200) {
+        return {"high", 8000};
+    }
+    if (draw < 8800) {
+        return {"moderate", 6000};
+    }
+    return {"moderate_low", 4000};
+}
+
+WaveEventInfo RollWaveEvent(int64_t slotIndex) noexcept {
+    // 3-hour stochastic bursts/dips blended smoothly over each slot window.
+    uint64_t x = static_cast<uint64_t>(slotIndex) ^ 0x42504C5553455654ULL;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
+    x = x ^ (x >> 31);
+    const uint32_t draw = static_cast<uint32_t>(x % 10000);
+    if (draw < 1800) {
+        return {"lucky_streak", 2000};
+    }
+    if (draw < 3200) {
+        return {"brief_drought", -2200};
+    }
+    return {"normal", 0};
+}
+
+int64_t SmoothstepBps(int64_t u) noexcept {
+    u = std::clamp<int64_t>(u, 0, 10000);
+    return (u * u * (30000 - 2 * u)) / 100000000LL;
+}
+
+// 64-step round(1000 * sin(2 * pi * i / 64)).
+static constexpr int kSin64[64] = {
+       0,   98,  195,  290,  383,  471,  556,  634,
+     707,  773,  831,  882,  924,  957,  981,  995,
+    1000,  995,  981,  957,  924,  882,  831,  773,
+     707,  634,  556,  471,  383,  290,  195,   98,
+       0,  -98, -195, -290, -383, -471, -556, -634,
+    -707, -773, -831, -882, -924, -957, -981, -995,
+   -1000, -995, -981, -957, -924, -882, -831, -773,
+    -707, -634, -556, -471, -383, -290, -195,  -98,
+};
+
+int IntraDayWaveBps(int64_t secInDay) noexcept {
+    const int64_t clampedSec = std::clamp<int64_t>(secInDay, 0, 86400);
+    const int64_t phaseFixed = (clampedSec * 4 * 64 * 256) / 86400;
+    const int idx0 = static_cast<int>((phaseFixed >> 8) % 64);
+    const int idx1 = (idx0 + 1) % 64;
+    const int frac = static_cast<int>(phaseFixed & 255);
+    return kSin64[idx0] + ((kSin64[idx1] - kSin64[idx0]) * frac) / 256;
+}
+
+int RaisedCosineBell1000(int64_t secInSlot, int64_t slotDuration) noexcept {
+    const int64_t clampedSec = std::clamp<int64_t>(secInSlot, 0, slotDuration);
+    const int64_t phaseFixed = (clampedSec * 64 * 256) / slotDuration;
+    // cos(theta) = sin(theta + pi/2), i.e., +16 entries in the 64-step LUT.
+    const int idx0 = static_cast<int>(((phaseFixed >> 8) + 16) % 64);
+    const int idx1 = (idx0 + 1) % 64;
+    const int frac = static_cast<int>(phaseFixed & 255);
+    const int cosVal = kSin64[idx0] + ((kSin64[idx1] - kSin64[idx0]) * frac) / 256;
+    return std::clamp((1000 - cosVal) / 2, 0, 1000);
+}
+
+} // namespace
+
+WavePacingInfo GetWavePacingInfo(int64_t medianTimePast,
+                                 int nHeight,
+                                 const Consensus::Params &params) noexcept {
+    WavePacingInfo info;
+    if (nHeight < params.wavePacingHeight || nHeight <= 1) {
+        return info;
+    }
+
+    const int64_t dayIndex = (medianTimePast >= 0)
+                                 ? (medianTimePast / 86400)
+                                 : ((medianTimePast - 86399) / 86400);
+    int64_t secInDay = medianTimePast - dayIndex * 86400;
+    secInDay = std::clamp<int64_t>(secInDay, 0, 86399);
+
+    const WaveTierInfo prev = RollWaveTier(dayIndex - 1);
+    const WaveTierInfo curr = RollWaveTier(dayIndex);
+    const WaveTierInfo next = RollWaveTier(dayIndex + 1);
+
+    int64_t blended = curr.speedBps;
+    static constexpr int64_t kBlendWindow = 6 * 3600; // 21,600 seconds
+    if (secInDay < kBlendWindow) {
+        const int64_t startBps = (prev.speedBps + curr.speedBps) / 2;
+        const int64_t u = (secInDay * 10000) / kBlendWindow;
+        const int64_t w = SmoothstepBps(u);
+        blended = startBps + ((curr.speedBps - startBps) * w) / 10000;
+    } else if (secInDay >= 86400 - kBlendWindow) {
+        const int64_t endBps = (curr.speedBps + next.speedBps) / 2;
+        const int64_t u = ((secInDay - (86400 - kBlendWindow)) * 10000) / kBlendWindow;
+        const int64_t w = SmoothstepBps(u);
+        blended = curr.speedBps + ((endBps - curr.speedBps) * w) / 10000;
+    }
+
+    const int waveModBps = IntraDayWaveBps(secInDay);
+
+    static constexpr int64_t kEventSlotSeconds = 3 * 3600; // 10,800 seconds
+    const int64_t slotIndex = (medianTimePast >= 0)
+                                  ? (medianTimePast / kEventSlotSeconds)
+                                  : ((medianTimePast - (kEventSlotSeconds - 1)) / kEventSlotSeconds);
+    const int64_t secInSlot = std::clamp<int64_t>(
+        medianTimePast - slotIndex * kEventSlotSeconds, 0, kEventSlotSeconds - 1);
+    const WaveEventInfo ev = RollWaveEvent(slotIndex);
+    const int bell1000 = RaisedCosineBell1000(secInSlot, kEventSlotSeconds);
+    const int eventModBps = (ev.peakBps * bell1000) / 1000;
+
+    const int totalModBps = waveModBps + eventModBps;
+    const int effective = std::clamp<int>(
+        static_cast<int>((blended * (10000 + totalModBps)) / 10000),
+        2800,
+        11500);
+
+    info.active = true;
+    info.dayIndex = dayIndex;
+    info.secInDay = secInDay;
+    info.tier = curr.name;
+    info.prevTier = prev.name;
+    info.nextTier = next.name;
+    info.waveEvent = ev.name;
+    info.baseSpeedBps = curr.speedBps;
+    info.blendedSpeedBps = static_cast<int>(blended);
+    info.eventModBps = eventModBps;
+    info.effectiveSpeedBps = effective;
+    return info;
+}
+
 uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
                                  const CBlockHeader *pblock,
                                  const Consensus::Params &params) noexcept {
@@ -367,6 +516,21 @@ uint32_t GetNextLWMAWorkRequired(const CBlockIndex *pindexPrev,
     }
     if (params.fMultiAlgo && params.algoBaselinePowBits[algo] != 0 &&
         params.lwmaTargetSpacing[algo] <= 0) {
+        const int nextHeight = pindexPrev->nHeight + 1;
+        if (nextHeight >= params.wavePacingHeight) {
+            const WavePacingInfo wave = GetWavePacingInfo(
+                pindexPrev->GetMedianTimePast(), nextHeight, params);
+            if (wave.active && wave.effectiveSpeedBps != 10000) {
+                arith_uint256 pacedTarget =
+                    (maxTarget / 10000) * static_cast<uint64_t>(wave.effectiveSpeedBps);
+                if (pacedTarget == 0) {
+                    pacedTarget = arith_uint256(1);
+                } else if (pacedTarget > powLimit) {
+                    pacedTarget = powLimit;
+                }
+                return pacedTarget.GetCompact();
+            }
+        }
         return maxTarget.GetCompact();
     }
     const int64_t T = (params.fMultiAlgo && params.lwmaTargetSpacing[algo] > 0)
